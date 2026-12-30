@@ -109,15 +109,22 @@ const speak = (text, slow) => {
 const sayBtn = (t, cls = '') => `<button class="say ${cls}" data-say="${esc(bare(t))}" aria-label="Hear ${esc(bare(t))}">${pic('🔊')}</button>`;
 
 /* ---------- listening to the learner ---------- */
+// Best: the site's own recogniser (js/ear.js), always set to Croatian, with the sound kept on the device.
+// Older browsers, or the file opened directly: the browser's own recogniser, if it has one.
 // Browsers allow the microphone only on https or on the computer itself. Elsewhere, such as an iPad
 // on the home network, the learner uses the microphone key of the device's own keyboard instead.
+const own = EAR.can();
 const Recog = () => window.SpeechRecognition || window.webkitSpeechRecognition;
 let micFailed = '', ear = null;
-const canListen = () => !!Recog() && window.isSecureContext && !micFailed;
+const canListen = () => (own || !!Recog()) && window.isSecureContext && !micFailed;
 const stopEar = () => { if (ear) { const e = ear; ear = null; try { e.abort(); } catch {} } };
 // Calls done(list of guesses, problem) once.
-const listen = done => {
+const listen = (done, enough, state) => {
   stopEar(); if (synth) synth.cancel();
+  if (own) {
+    const mine = EAR.listen((got, problem) => { if (ear === mine) ear = null; if (/not-allowed|audio-capture/.test(problem)) micFailed = problem; done(got, problem); }, { enough, state });
+    ear = mine; return;
+  }
   const r = new (Recog())(); let got = [], problem = '', over = false;
   const end = () => { if (over) return; over = true; clearTimeout(limit); const mine = ear === r; if (mine) ear = null; if (mine || problem) done(got, problem); };
   const limit = setTimeout(() => { try { r.stop(); } catch {} setTimeout(end, 1500); }, 8000);
@@ -127,7 +134,7 @@ const listen = done => {
   r.onend = end; ear = r;
   try { r.start(); } catch { problem = 'unknown'; end(); }
 };
-const PROBLEMS = { 'no-speech': "I didn't hear anything. Tap and try again.", network: 'Speech checking needs the internet, and it could not be reached. You can carry on.', 'not-allowed': 'The microphone is blocked for this site. Allow it in the browser, or use your keyboard microphone below.', 'audio-capture': 'No microphone was found.', 'language-not-supported': 'This browser cannot recognise Croatian.' };
+const PROBLEMS = { 'no-speech': "I didn't hear anything. Tap and try again.", network: 'Speech checking needs the internet, and it could not be reached. You can carry on.', 'not-allowed': 'The microphone is blocked for this site. Allow it in the browser, or use your keyboard microphone below.', 'audio-capture': 'No microphone was found.', download: 'The speech files did not finish downloading. Check the internet and tap again.', engine: 'Speech checking could not start on this device. Tap to try again, or carry on.', 'language-not-supported': 'This browser cannot recognise Croatian.' };
 const problemText = p => PROBLEMS[p] || (/not-allowed/.test(p) ? 'This browser is not letting the site recognise speech.' : 'That did not work. Tap and try again.');
 let toastTimer; const toast = m => { const t = $('#toast'); t.textContent = m; t.className = 'on'; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = '', 3500); };
 
@@ -174,12 +181,12 @@ const screens = {
     <h2>Lesson order</h2><label class="switch"><input type="checkbox" id="open" ${S.open ? 'checked' : ''}><span>Unlock every lesson, so I can skip ahead</span></label>
     <h2>Croatian voice</h2><p>${voice ? `Using the voice "${esc(voice.name)}" on this device.` : 'No Croatian voice found on this device yet. Lessons still work and leave out the listening questions.'}</p><button class="btn ghost" data-say="Bok! Dobro došli!">Test the voice</button>
     ${voice ? '' : '<ul class="help"><li>iPhone or iPad: Settings, Accessibility, then the spoken content section, Voices, Croatian.</li><li>Mac: System Settings, Accessibility, then the spoken content section, System voice, Manage Voices, Croatian.</li><li>Windows: Settings, Time &amp; language, Speech, Add voices, Croatian.</li></ul><p>Then close the browser fully and open it again.</p>'}
-    <h2>Speaking</h2><p>${canListen() ? 'This browser can check your speech. Tap the microphone in a lesson, and allow it when the browser asks.' : 'The microphone button does not work here, so use the microphone key on your keyboard instead. It types what you say, and the lesson checks it.'}</p>
+    <h2>Speaking</h2><p>${canListen() ? own ? `Tap the microphone in a lesson, allow it, and say the word. It always listens for Croatian, and your voice stays on this device. The first time, it downloads ${EAR.MB} MB, so use Wi-Fi.` : 'This browser can check your speech. Tap the microphone in a lesson, and allow it when the browser asks.' : 'The microphone button does not work here, so use the microphone key on your keyboard instead. It types what you say, and the lesson checks it.'}</p>
     ${canListen() ? '' : '<ul class="help"><li>iPhone or iPad: Settings, General, Keyboard. Turn on Enable Dictation, then open Keyboards and add Croatian.</li><li>In a speaking question, tap the box, hold the globe key, choose Croatian (Hrvatski), then tap the microphone key.</li><li>On the laptop, open http://localhost:8080 in Chrome or Edge to get the microphone button.</li></ul>'}
     <h2>Backup</h2><p>${online ? 'To move to another device: copy' : 'For a device that cannot reach the laptop. Copy'} the backup, then paste it into this box on the other device.</p>
     <textarea id="backup" rows="4" aria-label="Backup text" spellcheck="false" autocapitalize="off"></textarea><div class="pick"><button class="btn" data-backup>Create backup</button><button class="btn ghost" data-restore>Restore from this text</button></div>
     <h2>Start over</h2><button class="btn ghost" data-reset>Erase my progress</button>
-    <p class="credit">Pictures by Twemoji, licensed CC BY 4.0. Lettering in Nunito, SIL Open Font License. This is an independent project, not connected with Duolingo.</p>`;
+    <p class="credit">© 2026 Fernando Cossich Jr. All rights reserved, except for these parts made by others. Pictures by Twemoji, licensed CC BY 4.0. Lettering in Nunito, SIL Open Font License. Speech recognition by <a href="https://github.com/dkaraush/tinyasr" target="_blank" rel="noopener">tinyasr</a>, Apache License 2.0, trained mainly on YODAS (CC BY 3.0), with Silero VAD (MIT). This is an independent project, not connected with Duolingo.</p>`;
   },
 };
 const tipRows = t => `<div class="egs">${t.rows.map(([hr, en, p]) => `<button data-say="${esc(bare(hr))}">${pic(p)}<span><b lang="hr">${mark(hr)}</b><i>${esc(en)}</i></span></button>`).join('')}</div>`;
@@ -249,7 +256,7 @@ const start = id => {
 };
 const quit = () => { stopEar(); dropPlace(); L = null; if (synth) synth.cancel(); $('#lesson').hidden = true; document.body.classList.remove('busy'); draw(true); };
 const graded = q => !['tip', 'meet', 'speak', 'match'].includes(q.t);
-const talkBox = () => canListen() ? `<button class="btn mic" data-mic>${pic('🎤')}<span>Tap and speak</span></button><small>Your browser may send the sound to its maker, such as Google or Apple, to recognise it. This site does not keep it.</small>`
+const talkBox = () => canListen() ? `<button class="btn mic" data-mic>${pic('🎤')}<span>Tap and speak</span></button><small id="micnote">${own ? EAR.ready() ? 'Your voice stays on this device.' : `Your voice stays on this device. The first time, this downloads ${EAR.MB} MB, so use Wi-Fi.` : 'Your browser may send the sound to its maker, such as Google or Apple, to recognise it. This site does not keep it.'}</small>`
   : '<label for="spoken">Tap the box, tap the microphone key on your keyboard, and say it.</label><textarea id="spoken" rows="1" lang="hr" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="What you say appears here"></textarea><small>Set your keyboard to Croatian first. Me shows how. Your device may send the sound to its maker to recognise it.</small>';
 // Shows what was heard. A miss is never a mistake: devices mishear people too.
 const judge = heard => {
@@ -258,14 +265,24 @@ const judge = heard => {
   h.textContent = r === 'yes' ? `Bravo! I heard ${said}.` : r === 'close' ? `Very close! I heard ${said}. Try once more, or carry on.` : `I heard ${said}. Listen again and have another go, or carry on.`;
   if (r === 'yes' && !L.spoke) { L.spoke = true; L.said++; $('#check').textContent = 'Continue'; }
 };
-const mic = b => {
-  if (L.checked) return;
+const mic = async b => {
+  if (L.checked || b.dataset.wait) return;
   if (ear) { try { ear.stop(); } catch {} return; }
   const at = L.i, q = L.q[at], here = () => L && L.i === at && !L.checked && b.isConnected, label = $('span', b) || b, was = label.textContent;
-  b.classList.add('on'); label.textContent = 'Listening…';
+  const tell = p => { const h = $('#heard'); if (h) { h.className = 'no'; h.textContent = problemText(p); } else toast(problemText(p)); };
+  if (own && !EAR.ready()) {
+    const t = Date.now(); b.dataset.wait = 1; label.textContent = 'Getting ready…';
+    try { await EAR.load(part => { if (b.isConnected && b.dataset.wait) label.textContent = part < 1 ? `Downloading… ${Math.floor(part * 100)}%` : 'Getting ready…'; }); }
+    catch (e) { delete b.dataset.wait; label.textContent = was; if (here()) tell(e.message === 'engine' ? 'engine' : 'download'); return; }
+    delete b.dataset.wait; label.textContent = was; if (!here()) return;
+    const n = $('#micnote'); if (n) n.textContent = 'Your voice stays on this device.';
+    // After a long wait the learner is no longer ready to speak, so ask for a fresh tap.
+    if (Date.now() - t > 2500) { const h = $('#heard'); if (h) { h.className = ''; h.textContent = 'Ready! Tap and speak.'; } else toast('Ready! Tap and speak.'); return; }
+  }
+  b.classList.add('on'); label.textContent = own ? 'Starting…' : 'Listening…';
   listen((heard, problem) => {
     if (!here()) return;
-    b.classList.remove('on'); label.textContent = was;
+    b.classList.remove('on'); delete b.dataset.wait; label.textContent = was;
     if (q.t === 'type') {
       if (!heard.length) { if (micFailed) b.remove(); return toast(problemText(problem || 'no-speech')); }
       const a = $('#answer'); a.value = heard.find(x => E.checkText(x, q).ok) || heard[0]; return a.oninput();
@@ -273,8 +290,10 @@ const mic = b => {
     if (heard.length) return judge(heard);
     if (micFailed) { $('.talkback').innerHTML = talkBox(); wireSpoken(); }
     const h = $('#heard'); h.className = 'no'; h.textContent = problemText(problem || 'no-speech');
-  });
+  }, got => q.t === 'type' ? got.some(x => E.checkText(x, q).ok) : E.hears(got, q.hr) === 'yes', s => { if (!here()) return; if (s === 'listening') label.textContent = 'Listening…'; else { b.classList.remove('on'); b.dataset.wait = 1; label.textContent = 'Checking…'; } });
 };
+// Already downloaded: start the recogniser quietly, so the first tap is quick.
+const warmEar = async () => { if (own && !micFailed && !EAR.ready() && await EAR.stored()) EAR.load().catch(() => {}); };
 let spokenTimer; const wireSpoken = () => { const s = $('#spoken'); if (s) s.oninput = () => { clearTimeout(spokenTimer); const v = s.value.trim(); if (!v) return; if (E.hears([v], L.q[L.i].hr) === 'yes') judge([v]); else spokenTimer = setTimeout(() => { if (s.isConnected && s.value.trim()) judge([s.value]); }, 1800); }; };
 
 const ask = (h, sub = '') => `<h1>${h}</h1>${sub}`;
@@ -301,6 +320,7 @@ const show = () => {
   if (q.t === 'type') { const a = $('#answer'); a.oninput = () => { $('#check').disabled = !a.value.trim(); }; if (matchMedia('(pointer:fine)').matches) a.focus(); }
   if (q.t === 'match') q.leftCount = q.ids.length;
   if (q.t === 'speak') wireSpoken();
+  if (q.t === 'speak' || q.t === 'type') warmEar();
   if (q.hint && q.opts) hideWrong(q);
   if (q.hint && q.t === 'type') hintDone(q);
 };

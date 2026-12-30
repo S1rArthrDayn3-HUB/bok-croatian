@@ -34,10 +34,11 @@ When the site is started with `start-windows.bat` or `start-mac.command`, progre
 
 Lessons ask you to say words and sentences out loud, and **Practice > Speaking practice** does only that. A miss never counts as a mistake.
 
-- **On the computer:** open `http://localhost:8080` in Chrome or Edge, tap the microphone and allow it.
-- **On the iPhone and iPad:** browsers only allow the microphone on https addresses, so use the microphone key on the Croatian keyboard. **Me > Speaking** shows how to add it.
+Tap the microphone, allow it, and say the word. The site always listens for Croatian, whatever the keyboard is set to, and the sound never leaves the device. The first tap downloads about 40 MB, which the browser then normally keeps.
 
-Speech is recognised by the browser or device, which may send the sound to its maker, such as Google or Apple. This site never keeps it.
+- **It works** on an https address (such as GitHub Pages) and on the computer at `http://localhost:8080`, in browsers from about 2023 on (iPadOS and iOS 16.4).
+- **On the home Wi-Fi address,** browsers block the microphone. Use the microphone key on the Croatian keyboard instead. **Me > Speaking** shows how to add it.
+- **In an older browser, or with `index.html` opened directly,** the browser's own speech recognition is used if it has one. That may send the sound to its maker, such as Google or Apple.
 
 ## Hints
 
@@ -67,6 +68,8 @@ For a new picture, download the matching SVG from https://github.com/jdecked/twe
 | `js/app.js` | Screens, sound, saved progress |
 | `js/sync.js` | Combines two copies of someone's progress |
 | `data/progress.json` | Everyone's saved progress. Made the first time someone types a name |
+| `js/ear.js`, `js/ear-worker.js` | The microphone button: records, and recognises Croatian on the device |
+| `speech/` | The speech recogniser, its Croatian model and their licences |
 | `css/style.css` | Colours, and the iPhone, iPad and computer layouts |
 | `serve.js` | Shares the site on your home network and saves progress |
 | `tools/check.js` | Checks the course for mistakes |
@@ -74,6 +77,12 @@ For a new picture, download the matching SVG from https://github.com/jdecked/twe
 ## Before sharing it with others
 
 - Ask a native speaker to read `js/course.js` and `js/more.js`. The lessons have not had a native review yet.
-- Keep the credits on the Me page: pictures are Twemoji (CC BY 4.0), the font is Nunito (SIL Open Font License).
+- Keep the credits on the Me page: pictures are Twemoji (CC BY 4.0), the font is Nunito (SIL Open Font License), and speech recognition is tinyasr (Apache 2.0). Keep the licence files in `speech/` too.
 - Never upload the `data` folder. It holds people's names and progress. `.gitignore` leaves it out.
 - On GitHub Pages there is no server, so progress stays in each person's browser.
+
+## Copyright
+
+© 2026 Fernando Cossich Jr. All rights reserved.
+
+This covers the code and the lessons. Parts made by others keep their own licences: the Twemoji pictures (CC BY 4.0), the Nunito font (SIL Open Font License) and the speech recognition files (see `speech/NOTICE.txt`).

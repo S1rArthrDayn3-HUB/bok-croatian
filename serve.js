@@ -39,7 +39,7 @@ const api = (what, req, res) => {
     } catch (e) { console.error('Could not save:', e.message); reply(500, { error: 'Could not save' }); }
   });
 };
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.gz': 'application/gzip', '.txt': 'text/plain; charset=utf-8' };
 const server = http.createServer((req, res) => {
   const no = (code, text) => { res.writeHead(code, { 'Content-Type': 'text/plain' }); res.end(text); };
   let p; try { p = decodeURIComponent(req.url.split('?')[0]); } catch { return no(400, 'Bad request'); }
@@ -47,7 +47,7 @@ const server = http.createServer((req, res) => {
   if (p === '/') p = '/index.html';
   const file = path.join(root, p), type = types[path.extname(file)];
   // Only the website's own folders are served, nothing else on the computer.
-  if (p.includes('\0') || !type || !(p === '/index.html' || /^[\\/](css|js|img|fonts)[\\/]/.test(file.slice(root.length)))) return no(404, 'Not found');
+  if (p.includes('\0') || !type || !(p === '/index.html' || /^[\\/](css|js|img|fonts|speech)[\\/]/.test(file.slice(root.length)))) return no(404, 'Not found');
   fs.readFile(file, (err, data) => { if (err) return no(404, 'Not found'); res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' }); res.end(data); });
 });
 server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${port} is busy. Try: node serve.js ${port + 1}` : e.message); process.exit(1); });
