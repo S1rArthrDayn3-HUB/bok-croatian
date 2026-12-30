@@ -1,0 +1,8 @@
+# People's names and progress. Never upload.
+data/
+*.damaged-*
+
+# Private project notes and tool folders
+CLAUDE.md
+.claude/
+.playwright-mcp/

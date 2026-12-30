@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bok! Learn Croatian</title>
+<meta name="claude:search" content="A Croatian language course for complete beginners. Learners follow a colourful path of short picture lessons, tap and type answers, get mistakes explained, review words with spaced repetition, and look up easy grammar cards. A Dalmatian mascot in a red checkered scarf guides them.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1478d4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bok!">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="icon" href="img/icon-180.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <nav id="nav" aria-label="Main"></nav>
+  <main id="main" tabindex="-1"></main>
+  <aside id="side" aria-label="Your progress"></aside>
+</div>
+<div id="lesson" hidden></div>
+<div id="toast" role="status"></div>
+<noscript><p style="padding:24px">The lessons cannot run in this viewer. On an iPhone or iPad, a file preview will not work: open the site in Safari from its web address instead. README.md has the steps.</p></noscript>
+<script>
+// If the site cannot start, say why instead of leaving a blank page.
+addEventListener('error', function (e) {
+  var m = document.getElementById('main');
+  if (e.message && m && !m.firstChild) m.textContent = 'Bok! could not start: ' + e.message + ' (line ' + e.lineno + ')';
+});
+</script>
+<script src="js/sync.js"></script>
+<script src="js/course.js"></script>
+<script src="js/more.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
