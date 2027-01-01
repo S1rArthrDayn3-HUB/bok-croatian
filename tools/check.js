@@ -24,6 +24,7 @@ const need = new Map([...SOUND.every(COURSE)].map(([k, t]) => [SOUND.file(k).sli
 if (need.size !== SOUND.every(COURSE).size) say('two texts share one recording name');
 for (const [f, t] of need) if (!have.has(f)) say(`no recording of "${t}" (sound/${f})`);
 for (const f of have) if (!need.has(f)) say(`sound/${f} is not used any more`);
+const shown = {}; for (const id of ENGINE.CLEAR) { if (!words[id]) say(`CLEAR in engine.js: unknown word ${id}`); else if (shown[words[id][2]]) say(`CLEAR in engine.js: ${id} and ${shown[words[id][2]]} share a picture`); else shown[words[id][2]] = id; }
 if (bad.length) { console.error([...new Set(bad)].join('\n')); process.exit(1); }
 console.log(`OK: ${units.length} units, ${ids.size} lessons, ${ENGINE.all.reduce((n, l) => n + l.parts.length, 0)} versions, ${Object.keys(words).length} words`);
 if (missing.size) console.log(`${missing.size} pictures have no file in img/ yet, so the device's own emoji is shown: ${[...missing].join(' ')}`);

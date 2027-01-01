@@ -129,7 +129,7 @@ dialog{position:fixed;z-index:30;top:0;right:0;bottom:0;left:0;height:fit-conten
 #heard{min-height:1.5em;text-align:center;font-weight:800}#heard.yes{color:var(--good)}#heard.close,#heard.no{color:var(--ink)}.quiet{justify-self:center}.talkcard{display:grid;gap:12px;justify-items:start}
 
 /* ---------- hints ---------- */
-.hint{justify-self:center;min-width:120px}#hint{min-height:1.5em;text-align:center;font-size:22px;font-weight:800;color:var(--mark);overflow-wrap:anywhere}#hint:empty{display:none}.opt.out{opacity:.3}
+.hint{justify-self:center;min-width:120px}#hint{min-height:1.5em;text-align:center;font-size:22px;font-weight:800;color:var(--mark);overflow-wrap:anywhere}#hint:empty{display:none}.opt.out{opacity:.3}.big-pic .pic{width:96px;height:96px;font-size:80px}.only-words .card.opt{min-height:88px}.only-words b{font-size:22px}
 
 /* ---------- who is learning? ---------- */
 .who{display:flex;align-items:center;gap:8px;min-height:44px;max-width:100%;padding:4px 14px;border:2px solid var(--line);border-radius:14px;background:var(--bg);font-size:16px}.who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.top .who{max-width:38%}

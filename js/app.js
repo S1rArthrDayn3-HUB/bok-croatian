@@ -327,7 +327,9 @@ const KEYS = ['č', 'ć', 'đ', 'š', 'ž'];
 const views = {
   tip: q => `<div class="tipcard ${q.l.unit.color}">${mascot()}<h1>${esc(q.l.tip.title)}</h1><p>${esc(q.l.tip.text)}</p>${tipRows(q.l.tip)}</div>`,
   meet: q => ask('New words', '<p>Tap a card to hear it, and say it out loud.</p>') + `<div class="cards meet">${q.ids.map(w => `<button class="card" data-say="${esc(words[w][0])}">${pic(words[w][2])}<b lang="hr">${esc(words[w][0])}</b><span>${esc(words[w][1])}</span><small>sounds like ${esc(E.sounds(words[w][0]))}</small></button>`).join('')}</div>`,
-  pic: q => ask(`Which one is "${esc(words[q.id][1])}"?`) + `<div class="cards four">${q.opts.map((w, i) => `<button class="card opt" data-opt="${esc(w)}">${pic(words[w][2])}<b lang="hr">${esc(words[w][0])}</b><kbd>${i + 1}</kbd></button>`).join('')}</div>`,
+  pic: q => q.way === 'mean'
+    ? ask(`What does "<span lang="hr">${esc(words[q.id][0])}</span>" mean?`) + `<div class="ears">${sayBtn(words[q.id][0], 'big')}</div><div class="cards four">${q.opts.map((w, i) => `<button class="card opt" data-opt="${esc(w)}" aria-label="${esc(words[w][1])}">${pic(words[w][2])}<kbd>${i + 1}</kbd></button>`).join('')}</div>`
+    : ask(`Which word means "${esc(words[q.id][1])}"?`) + `<div class="ears big-pic">${pic(words[q.id][2])}</div><div class="cards four only-words">${q.opts.map((w, i) => `<button class="card opt" data-opt="${esc(w)}"><b lang="hr">${esc(words[w][0])}</b><kbd>${i + 1}</kbd></button>`).join('')}</div>`,
   listen: q => ask('What do you hear?') + `<div class="ears">${sayBtn(words[q.id][0], 'big')}<button class="say" data-say="${esc(words[q.id][0])}" data-slow aria-label="Hear it slowly">${pic('🐢')}</button></div><div class="cards four">${q.opts.map((w, i) => `<button class="card opt" data-opt="${esc(w)}">${pic(words[w][2])}<b>${esc(words[w][1])}</b><kbd>${i + 1}</kbd></button>`).join('')}</div>`,
   fill: q => ask('Fill in the blank') + bubble(`<p class="hr" lang="hr">${esc(q.f.hr).replace(/_+/, '<u class="gap">&nbsp;</u>')}</p><p>${esc(q.f.en)}</p>`) + `<div class="list">${q.opts.map((o, i) => `<button class="opt" data-opt="${esc(o)}"><b lang="hr">${esc(o)}</b><kbd>${i + 1}</kbd></button>`).join('')}</div>`,
   build: q => ask(q.to === 'hr' ? 'Say this in Croatian' : 'What does this mean?') + bubble(q.to === 'hr' ? `<p>${esc(q.s.en)}</p>` : `${sayBtn(q.s.hr)}<p class="hr" lang="hr">${esc(q.s.hr)}</p>`) + `<div class="line" id="line" aria-label="Your answer"></div><div class="bank">${q.tiles.map((t, i) => `<button class="tile" data-tile="${i}">${esc(t)}</button>`).join('')}</div>${hintBtn}`,
@@ -340,7 +342,7 @@ const show = () => {
   const free = ['tip', 'meet', 'speak'].includes(q.t);
   $('#lesson').innerHTML = `<header><button class="x" data-quit aria-label="Leave the lesson">✕</button>${bar(L.i, L.q.length)}</header><div class="stage"><div class="inner q-${q.t}">${q.again ? '<p class="again">One from earlier</p>' : ''}${views[q.t](q)}${q.opts && q.opts.length > 2 ? hintBtn : ''}</div></div><footer id="foot"><div class="msg" aria-live="polite"></div><button class="btn" id="check" ${free ? '' : 'disabled'}>${free ? (q.t === 'speak' ? 'Skip' : 'Continue') : q.t === 'match' ? 'Continue' : 'Check'}</button></footer>`;
   $('.stage').scrollTop = 0;
-  if (q.t === 'listen') speak(words[q.id][0]);
+  if (q.t === 'listen' || q.way === 'mean') speak(words[q.id][0]);
   if (q.t === 'type') { const a = $('#answer'); a.oninput = () => { $('#check').disabled = !a.value.trim(); }; if (matchMedia('(pointer:fine)').matches) a.focus(); }
   if (q.t === 'match') q.leftCount = q.ids.length;
   if (q.t === 'speak') wireSpoken();
@@ -389,6 +391,8 @@ const check = () => {
   keepPlace();
   $$('.stage .opt,.stage .tile,#answer,[data-hint],[data-mic]').forEach(b => { b.disabled = true; if (b.dataset.opt === q.a && q.a) b.classList.add('good'); else if (b.dataset.opt && b.dataset.opt === L.pick) b.classList.add('bad'); });
   if (q.t === 'fill') $('.gap').textContent = q.f.a;
+  // Now that it is answered, show picture, word and meaning together.
+  if (q.t === 'pic') $$('.opt[data-opt]').forEach(b => { const w = words[b.dataset.opt]; if (b.dataset.opt === q.a || b.dataset.opt === L.pick) { b.removeAttribute('aria-label'); b.innerHTML = `${q.way === 'mean' ? pic(w[2]) : ''}<b lang="hr">${esc(w[0])}</b><span>${esc(w[1])}</span>`; } });
   const f = $('#foot'); f.className = ok ? 'good' : 'bad';
   $('.msg', f).innerHTML = `${mascot(ok ? 'happy' : 'sad')}<div><b>${ok ? ['Odlično!', 'Bravo!', 'Super!', 'Točno!'][Math.floor(Math.random() * 4)] : 'Not quite. The answer is:'}</b>${ok ? '' : `<p class="ans">${esc(right)}</p>`}${note ? `<p>${esc(note)}</p>` : ''}</div>`;
   $('#check').textContent = 'Continue'; $('#check').disabled = false; $('#check').focus({ preventScroll: true });
@@ -438,7 +442,7 @@ document.addEventListener('click', e => {
   if ('quiet' in d) { L.q = L.q.filter((q, i) => i < L.i || q.t !== 'speak'); toast('No more speaking in this lesson.'); return L.i < L.q.length ? show() : finish(); }
   if ('hint' in d) return hint();
   if (b.id === 'check') return check();
-  if (d.opt !== undefined) { $$('.opt.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); L.pick = d.opt; $('#check').disabled = false; const q = L.q[L.i]; if (q.t === 'pic') speak(words[d.opt][0]); return; }
+  if (d.opt !== undefined) { $$('.opt.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); L.pick = d.opt; $('#check').disabled = false; const q = L.q[L.i]; if (q.t === 'pic' && q.way !== 'mean') speak(words[d.opt][0]); return; }
   if (d.pair) return pair(b);
   if (d.tile !== undefined) { L.tiles.push(+d.tile); const q = L.q[L.i]; if (q.to === 'hr') speak(q.tiles[d.tile]); return drawTiles(); }
   if (d.back !== undefined) { L.tiles = L.tiles.filter(i => i !== +d.back); return drawTiles(); }

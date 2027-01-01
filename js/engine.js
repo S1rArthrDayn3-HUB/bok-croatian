@@ -101,7 +101,19 @@ const decoys = (id, pool, n) => {
   return out;
 };
 const metBy = lessonId => { const i = all.findIndex(l => l.id === lessonId); return uniq(all.slice(0, i + 1).flatMap(l => [...l.words, ...(l.extra || [])])); };
-const choice = (t, id, pool) => ({ t, k: wordKey(id), id, a: id, opts: shuffle([id, ...decoys(id, pool, 3)]) });
+// Words whose picture can only mean one thing, so it can stand alone as an answer. No two may share a picture.
+const CLEAR = new Set(`mama tata baka djed beba kava voda riba caj cokolada zaba kuca cvijece konj kruh pas macka pivo vino
+  sok mlijeko juha jabuka sir more plaza auto autobus vlak brod salata sunce ruka nos oko limun banana
+  most sesir kljuc noz casa cizma puz mis cipela svijeca knjiga ptica zec jaje krava pijetao janje drvo
+  pizza torta krumpir naranca kruska jagoda sladoled zlica sendvic glazba nogomet crkva bolnica zahod planina
+  bicikl avion poklon piletina riza hobotnica med`.split(/\s+/));
+// A 'pic' question never shows a word and its picture together in an answer, which would give it away:
+// way 'word' asks for the Croatian word, way 'mean' gives the word and asks for the picture.
+const choice = (t, id, pool) => {
+  const mean = t === 'pic' && CLEAR.has(id) && Math.random() < .65, near = uniq(pool).filter(w => w !== id && CLEAR.has(w));
+  // Pictures explain themselves, so words from later lessons can fill in when too few were met.
+  return { t, ...(t === 'pic' ? { way: mean ? 'mean' : 'word' } : {}), k: wordKey(id), id, a: id, opts: shuffle([id, ...decoys(id, !mean ? pool : near.length > 3 ? near : [...CLEAR], 3)]) };
+};
 const typeWord = id => ({ t: 'type', k: wordKey(id), id, en: words[id][1], hr: words[id][0], alt: words[id][4] || [], pic: words[id][2] });
 
 const NAMES = /^(I|I'm|Ana|Ivan|Iva|Marko|Luka|Hrvatsk.|Amerik.|Zagreb.?|Kanad.|Australij.|Italij.|Njemačk.|Slovenij.|Europ.|Croatia|America|Canada|Australia|Italy|Germany|Slovenia|Europe)$/;
@@ -187,5 +199,5 @@ const review = (srs, now, audio, n = 12) => {
   return shuffle(pick.map(k => forKey(k, srs[k].b, audio, pool)).filter(Boolean));
 };
 
-globalThis.ENGINE = { all, byId, shuffle, picFile, clean, checkText, sounds, lesson, checkpoint, review, schedule, hears, speaking, maskText, nextTiles, wordKey, unseen, pickVersion, clash };
+globalThis.ENGINE = { all, byId, shuffle, picFile, clean, checkText, sounds, lesson, checkpoint, review, schedule, hears, speaking, maskText, nextTiles, wordKey, unseen, pickVersion, clash, CLEAR };
 }
