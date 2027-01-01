@@ -1,6 +1,6 @@
 // Checks js/course.js and js/more.js for mistakes. Run: node tools/check.js
 const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
-require('../js/sync.js'); require('../js/course.js'); require('../js/more.js'); require('../js/engine.js');
+require('../js/sync.js'); require('../js/course.js'); require('../js/more.js'); require('../js/engine.js'); require('../js/sound.js');
 const { words, units } = COURSE, bad = [], missing = new Set(), say = m => bad.push(m), ids = new Set();
 const pic = (p, at) => { if (!fs.existsSync(path.join(root, 'img', ENGINE.picFile(p)))) /^[a-z]+$/.test(p) ? say(`${at}: no picture file img/${ENGINE.picFile(p)}`) : missing.add(p); };
 ENGINE.clash.forEach(id => say(`word id ${id} is used twice`));
@@ -19,6 +19,11 @@ for (const u of units) for (const l of u.lessons) {
       if (q.t === 'match' && q.ids.length < 3) say(`${l.id}: too few pairs`);
     });
 }
+// Every text needs its recording in sound/, and no recording should be left over.
+const need = new Map([...SOUND.every(COURSE)].map(([k, t]) => [SOUND.file(k).slice(6), t])), have = new Set(fs.existsSync(path.join(root, 'sound')) ? fs.readdirSync(path.join(root, 'sound')).filter(f => f.endsWith('.mp3')) : []);
+if (need.size !== SOUND.every(COURSE).size) say('two texts share one recording name');
+for (const [f, t] of need) if (!have.has(f)) say(`no recording of "${t}" (sound/${f})`);
+for (const f of have) if (!need.has(f)) say(`sound/${f} is not used any more`);
 if (bad.length) { console.error([...new Set(bad)].join('\n')); process.exit(1); }
 console.log(`OK: ${units.length} units, ${ids.size} lessons, ${ENGINE.all.reduce((n, l) => n + l.parts.length, 0)} versions, ${Object.keys(words).length} words`);
 if (missing.size) console.log(`${missing.size} pictures have no file in img/ yet, so the device's own emoji is shown: ${[...missing].join(' ')}`);

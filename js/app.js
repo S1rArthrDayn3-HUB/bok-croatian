@@ -97,14 +97,24 @@ const metWords = () => Object.keys(S.srs).filter(k => k.startsWith('w:') && word
 const dueCount = () => Object.values(S.srs).filter(x => x.d <= Date.now()).length;
 
 /* ---------- sound ---------- */
+// The site has its own recordings (sound/, named by js/sound.js). The device's own Croatian voice, if any, stands in when one cannot be played.
+const player = new Audio(); let turn = 0;
 const synth = window.speechSynthesis;
 let voice = null, voices = [];
 const findVoice = () => { try { voices = synth ? synth.getVoices() : []; } catch { voices = []; } voice = ['hr', 'bs'].map(l => voices.find(v => v.lang.toLowerCase().startsWith(l))).find(Boolean) || null; };
 findVoice(); if (synth && synth.addEventListener) synth.addEventListener('voiceschanged', findVoice);
-const speak = (text, slow) => {
+const hush = () => { turn++; player.pause(); if (synth) synth.cancel(); };
+const deviceSpeak = (text, slow) => {
   findVoice();
-  if (!synth || (voices.length && !voice)) return toast('This device has no Croatian voice yet. See Me for how to add one.');
-  synth.cancel(); const u = new SpeechSynthesisUtterance(bare(text)); u.lang = voice ? voice.lang : 'hr-HR'; if (voice) u.voice = voice; u.rate = slow ? .55 : .9; synth.speak(u);
+  if (!voice) return toast('This sound could not be played. Check the internet and try again.');
+  const u = new SpeechSynthesisUtterance(bare(text)); u.lang = voice.lang; u.voice = voice; u.rate = slow ? .55 : .9; synth.speak(u);
+};
+const speak = (text, slow) => {
+  hush(); const mine = turn;
+  player.onerror = () => { if (mine === turn) deviceSpeak(text, slow); };
+  player.src = SOUND.file(text); player.defaultPlaybackRate = player.playbackRate = slow ? .65 : 1;
+  // Refused when nothing has been tapped yet, such as after a refresh: the learner taps the speaker instead.
+  const p = player.play(); if (p) p.catch(() => {});
 };
 const sayBtn = (t, cls = '') => `<button class="say ${cls}" data-say="${esc(bare(t))}" aria-label="Hear ${esc(bare(t))}">${pic('🔊')}</button>`;
 
@@ -120,7 +130,7 @@ const canListen = () => (own || !!Recog()) && window.isSecureContext && !micFail
 const stopEar = () => { if (ear) { const e = ear; ear = null; try { e.abort(); } catch {} } };
 // Calls done(list of guesses, problem) once.
 const listen = (done, enough, state) => {
-  stopEar(); if (synth) synth.cancel();
+  stopEar(); hush();
   if (own) {
     const mine = EAR.listen((got, problem) => { if (ear === mine) ear = null; if (/not-allowed|audio-capture/.test(problem)) micFailed = problem; done(got, problem); }, { enough, state });
     ear = mine; return;
@@ -144,6 +154,21 @@ let tab = 'learn', openStep = null;
 const bar = (n, of) => `<div class="bar"><i style="width:${Math.min(100, Math.round(n / of * 100))}%"></i></div>`;
 const stats = () => `<span title="Day streak">${pic('🔥')}<b>${streak()}</b><span class="sr"> day streak</span></span><span title="Total points">${pic('⭐')}<b>${S.xp}</b><span class="sr"> points</span></span>`;
 const whoBtn = () => me ? `<button class="who" data-who aria-label="${esc(me.name)}, switch person">${pic('👤')}<b>${esc(me.name)}</b></button>` : '';
+
+/* A backup for when the recordings will not play: how to get a Croatian voice on the device.
+ * Windows voices work in Chrome, Edge and Firefox. Edge also brings its own, over the internet. */
+const UA = navigator.userAgent, onEdge = /Edg\//.test(UA), onWindows = /Windows/.test(UA), onMac = /Macintosh/.test(UA) && !(navigator.maxTouchPoints > 1), onApple = /iPhone|iPad|iPod/.test(UA) || /Macintosh/.test(UA) && !onMac;
+const ADD_VOICE = '<li>Open the Windows Start menu and choose Settings.</li><li>Choose Time &amp; language, then Speech.</li><li>Under Manage voices, choose Add voices.</li><li>Search for Croatian, tick it and choose Add. Wait for it to finish.</li>';
+const VOICE_HELP = [
+  ['Windows PC: Edge', onWindows && onEdge, '<p>Edge comes with Croatian voices, so there is nothing to install. They need the internet.</p><ol class="help"><li>Check that the PC is online.</li><li>Open this site in Edge and wait a few seconds.</li><li>Tap Test the voice. If it is silent, reload the page and try again.</li></ol>'],
+  ['Windows PC: Chrome', onWindows && !onEdge && !/Firefox/.test(UA), `<p>Quickest: open this site in Edge instead. To keep using Chrome, add the voice to Windows:</p><ol class="help">${ADD_VOICE}<li>Close every Chrome window, then open this site again.</li></ol>`],
+  ['Windows PC: Firefox', onWindows && /Firefox/.test(UA), `<p>Quickest: open this site in Edge instead. To keep using Firefox, add the voice to Windows:</p><ol class="help">${ADD_VOICE}<li>Close every Firefox window, then open this site again.</li></ol>`],
+  ['iPhone or iPad', onApple, '<ol class="help"><li>Open Settings, then Accessibility.</li><li>Open the spoken content section, then Voices.</li><li>Choose Croatian and download a voice.</li><li>Close the browser fully, then open this site again.</li></ol>'],
+  ['Mac', onMac, '<ol class="help"><li>Open System Settings, then Accessibility.</li><li>Open the spoken content section, then System voice, then Manage Voices.</li><li>Choose Croatian and download a voice.</li><li>Quit the browser, then open this site again.</li></ol>'],
+];
+const voiceHelp = () => `<p>The Croatian voice is built in, so there is nothing to install. It is made by a computer.</p><button class="btn ghost" data-say="${SOUND.TEST}">Test the voice</button>
+    <h3>No sound?</h3><ol class="help"><li>Turn up the volume, and check that this browser tab is not muted.</li><li>Check the internet, then reload the page.</li><li>Still nothing? Add a Croatian voice to your device as a backup:</li></ol>
+    ${[...VOICE_HELP].sort((a, b) => b[1] - a[1]).map(([name, here, html]) => `<details class="fix"><summary>${name}${here ? ' (this one)' : ''}</summary>${html}</details>`).join('')}`;
 
 const screens = {
   learn() {
@@ -179,14 +204,13 @@ const screens = {
     <p class="note" id="saved">${savedText()}</p>
     <h2>Daily goal</h2><div class="pick">${DAILY.map(g => `<button class="btn ${S.goal === g ? '' : 'ghost'}" data-goal="${g}" aria-pressed="${S.goal === g}">${g} points</button>`).join('')}</div>
     <h2>Lesson order</h2><label class="switch"><input type="checkbox" id="open" ${S.open ? 'checked' : ''}><span>Unlock every lesson, so I can skip ahead</span></label>
-    <h2>Croatian voice</h2><p>${voice ? `Using the voice "${esc(voice.name)}" on this device.` : 'No Croatian voice found on this device yet. Lessons still work and leave out the listening questions.'}</p><button class="btn ghost" data-say="Bok! Dobro došli!">Test the voice</button>
-    ${voice ? '' : '<ul class="help"><li>iPhone or iPad: Settings, Accessibility, then the spoken content section, Voices, Croatian.</li><li>Mac: System Settings, Accessibility, then the spoken content section, System voice, Manage Voices, Croatian.</li><li>Windows: Settings, Time &amp; language, Speech, Add voices, Croatian.</li></ul><p>Then close the browser fully and open it again.</p>'}
+    <h2>Croatian voice</h2><div id="voice">${voiceHelp()}</div>
     <h2>Speaking</h2><p>${canListen() ? own ? `Tap the microphone in a lesson, allow it, and say the word. It always listens for Croatian, and your voice stays on this device. The first time, it downloads ${EAR.MB} MB, so use Wi-Fi.` : 'This browser can check your speech. Tap the microphone in a lesson, and allow it when the browser asks.' : 'The microphone button does not work here, so use the microphone key on your keyboard instead. It types what you say, and the lesson checks it.'}</p>
     ${canListen() ? '' : '<ul class="help"><li>iPhone or iPad: Settings, General, Keyboard. Turn on Enable Dictation, then open Keyboards and add Croatian.</li><li>In a speaking question, tap the box, hold the globe key, choose Croatian (Hrvatski), then tap the microphone key.</li><li>On the laptop, open http://localhost:8080 in Chrome or Edge to get the microphone button.</li></ul>'}
     <h2>Backup</h2><p>${online ? 'To move to another device: copy' : 'For a device that cannot reach the laptop. Copy'} the backup, then paste it into this box on the other device.</p>
     <textarea id="backup" rows="4" aria-label="Backup text" spellcheck="false" autocapitalize="off"></textarea><div class="pick"><button class="btn" data-backup>Create backup</button><button class="btn ghost" data-restore>Restore from this text</button></div>
     <h2>Start over</h2><button class="btn ghost" data-reset>Erase my progress</button>
-    <p class="credit">© 2026 Fernando Cossich Jr. All rights reserved, except for these parts made by others. Pictures by Twemoji, licensed CC BY 4.0. Lettering in Nunito, SIL Open Font License. Speech recognition by <a href="https://github.com/dkaraush/tinyasr" target="_blank" rel="noopener">tinyasr</a>, Apache License 2.0, trained mainly on YODAS (CC BY 3.0), with Silero VAD (MIT). This is an independent project, not connected with Duolingo.</p>`;
+    <p class="credit">© 2026 Fernando Cossich Jr. All rights reserved, except for these parts made by others. Pictures by Twemoji, licensed CC BY 4.0. Lettering in Nunito, SIL Open Font License. The Croatian voice is computer-made, with Supertonic 3 by Supertone (OpenRAIL-M). Speech recognition by <a href="https://github.com/dkaraush/tinyasr" target="_blank" rel="noopener">tinyasr</a>, Apache License 2.0, trained mainly on YODAS (CC BY 3.0), with Silero VAD (MIT). This is an independent project, not connected with Duolingo.</p>`;
   },
 };
 const tipRows = t => `<div class="egs">${t.rows.map(([hr, en, p]) => `<button data-say="${esc(bare(hr))}">${pic(p)}<span><b lang="hr">${mark(hr)}</b><i>${esc(en)}</i></span></button>`).join('')}</div>`;
@@ -249,12 +273,12 @@ const resume = () => {
 const begin = (id, q) => { if (!q.length) return; L = { id, q, i: 0, right: 0, said: 0, missed: 0, seen: new Set(), checked: false }; $('#lesson').hidden = false; document.body.classList.add('busy'); show(); };
 // Remembers the last version of each lesson. Kept apart from progress, so starting over still brings different words.
 const start = id => {
-  if (id.startsWith('check-')) return begin(id, E.checkpoint(id.slice(6), !!voice, S.srs));
+  if (id.startsWith('check-')) return begin(id, E.checkpoint(id.slice(6), true, S.srs));
   const recent = Array.isArray(lastV[id]) ? lastV[id] : [], v = E.pickVersion(id, S.srs, recent); lastV[id] = [...recent.filter(x => x !== v), v];
   write(keyOf(LAST, me ? me.id : ''), lastV);
-  begin(id, E.lesson(id, !!voice, S.srs, v));
+  begin(id, E.lesson(id, true, S.srs, v));
 };
-const quit = () => { stopEar(); dropPlace(); L = null; if (synth) synth.cancel(); $('#lesson').hidden = true; document.body.classList.remove('busy'); draw(true); };
+const quit = () => { stopEar(); dropPlace(); L = null; hush(); $('#lesson').hidden = true; document.body.classList.remove('busy'); draw(true); };
 const graded = q => !['tip', 'meet', 'speak', 'match'].includes(q.t);
 const talkBox = () => canListen() ? `<button class="btn mic" data-mic>${pic('🎤')}<span>Tap and speak</span></button><small id="micnote">${own ? EAR.ready() ? 'Your voice stays on this device.' : `Your voice stays on this device. The first time, this downloads ${EAR.MB} MB, so use Wi-Fi.` : 'Your browser may send the sound to its maker, such as Google or Apple, to recognise it. This site does not keep it.'}</small>`
   : '<label for="spoken">Tap the box, tap the microphone key on your keyboard, and say it.</label><textarea id="spoken" rows="1" lang="hr" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="What you say appears here"></textarea><small>Set your keyboard to Croatian first. Me shows how. Your device may send the sound to its maker to recognise it.</small>';
@@ -368,7 +392,7 @@ const check = () => {
   const f = $('#foot'); f.className = ok ? 'good' : 'bad';
   $('.msg', f).innerHTML = `${mascot(ok ? 'happy' : 'sad')}<div><b>${ok ? ['Odlično!', 'Bravo!', 'Super!', 'Točno!'][Math.floor(Math.random() * 4)] : 'Not quite. The answer is:'}</b>${ok ? '' : `<p class="ans">${esc(right)}</p>`}${note ? `<p>${esc(note)}</p>` : ''}</div>`;
   $('#check').textContent = 'Continue'; $('#check').disabled = false; $('#check').focus({ preventScroll: true });
-  if (voice) speak(say);
+  speak(say);
 };
 const next = () => { L.i++; if (L.i < L.q.length) show(); else finish(); };
 const finish = () => {
@@ -382,7 +406,7 @@ const finish = () => {
 };
 const pair = b => {
   const q = L.q[L.i], other = $('.pairs .sel');
-  if (b.dataset.s === 'hr' && voice) speak(b.dataset.word);
+  if (b.dataset.s === 'hr') speak(b.dataset.word);
   if (!other || other.dataset.s === b.dataset.s) { if (other) other.classList.remove('sel'); if (other !== b) b.classList.add('sel'); return; }
   other.classList.remove('sel');
   if (other.dataset.pair === b.dataset.pair) { [b, other].forEach(x => { x.classList.add('good'); x.disabled = true; }); if (!--q.leftCount) { $('#check').disabled = false; $('#check').focus({ preventScroll: true }); } }
@@ -396,7 +420,7 @@ document.addEventListener('click', e => {
   if (d.tab) return go(d.tab);
   if (d.step) { openStep = openStep === d.step ? null : d.step; draw(true); const p = $('.pop'); if (p) p.scrollIntoView({ block: 'nearest' }); const n = $(`[data-step="${d.step}"]`); if (n) n.focus({ preventScroll: true }); return; }
   if (d.go) { openStep = null; return start(d.go); }
-  if ('review' in d) return begin('review', E.review(S.srs, Date.now(), !!voice));
+  if ('review' in d) return begin('review', E.review(S.srs, Date.now(), true));
   if ('talk' in d) return begin('review', E.speaking(S.srs));
   if (d.guide) { go('guide'); $('#g-' + d.guide).scrollIntoView(); return; }
   if ('who' in d) return showWho();
@@ -414,9 +438,9 @@ document.addEventListener('click', e => {
   if ('quiet' in d) { L.q = L.q.filter((q, i) => i < L.i || q.t !== 'speak'); toast('No more speaking in this lesson.'); return L.i < L.q.length ? show() : finish(); }
   if ('hint' in d) return hint();
   if (b.id === 'check') return check();
-  if (d.opt !== undefined) { $$('.opt.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); L.pick = d.opt; $('#check').disabled = false; const q = L.q[L.i]; if (q.t === 'pic' && voice) speak(words[d.opt][0]); return; }
+  if (d.opt !== undefined) { $$('.opt.sel').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); L.pick = d.opt; $('#check').disabled = false; const q = L.q[L.i]; if (q.t === 'pic') speak(words[d.opt][0]); return; }
   if (d.pair) return pair(b);
-  if (d.tile !== undefined) { L.tiles.push(+d.tile); const q = L.q[L.i]; if (q.to === 'hr' && voice) speak(q.tiles[d.tile]); return drawTiles(); }
+  if (d.tile !== undefined) { L.tiles.push(+d.tile); const q = L.q[L.i]; if (q.to === 'hr') speak(q.tiles[d.tile]); return drawTiles(); }
   if (d.back !== undefined) { L.tiles = L.tiles.filter(i => i !== +d.back); return drawTiles(); }
   if (d.key) { const a = $('#answer'); a.setRangeText(d.key, a.selectionStart, a.selectionEnd, 'end'); a.focus(); a.oninput(); }
 });

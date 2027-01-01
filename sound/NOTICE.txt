@@ -1,0 +1,8 @@
+The Croatian recordings in this folder are computer-made. No person recorded them.
+
+Made with Supertonic 3 by Supertone Inc., voice M1.
+Model: https://huggingface.co/Supertone/supertonic-3
+Model licence: OpenRAIL-M, https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE
+The model itself is not part of this project. Its licence does not allow presenting
+machine-generated content without saying that it is machine-generated, so keep this
+notice and the credit on the Me page.

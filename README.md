@@ -46,7 +46,7 @@ Most questions have a **Hint** button. Typing shows one more letter of each word
 
 ## Croatian audio
 
-The site uses the Croatian voice built into your device. If there is none, listening questions are left out. **Me > Croatian voice** says which voice is in use and how to add one.
+The site has its own recordings of every word and sentence in `sound/`, so there is nothing to install. They are made by a computer voice (Supertonic 3, voice M1). Each one loads only when it is played. If one cannot be played, the Croatian voice of the device or browser is used if there is one. **Me > Croatian voice** has a test button and what to do when there is no sound.
 
 ## Add or fix lessons
 
@@ -54,7 +54,7 @@ The first version of each lesson is in `js/course.js`, and two more versions wit
 
     kruh: ['kruh', 'bread', '🍞', 'm'],
 
-After a change, run `node tools/check.js`. It finds missing words, answers that are not among the options and missing pictures. Never rename the id of an existing word or lesson, because saved progress points to it.
+After a change, run `node tools/check.js`. It finds missing words and recordings, answers that are not among the options and missing pictures. Never rename the id of an existing word or lesson, because saved progress points to it.
 
 For a new picture, download the matching SVG from https://github.com/jdecked/twemoji into `img/`. Until you do, the site shows the device's own emoji.
 
@@ -68,6 +68,8 @@ For a new picture, download the matching SVG from https://github.com/jdecked/twe
 | `js/app.js` | Screens, sound, saved progress |
 | `js/sync.js` | Combines two copies of someone's progress |
 | `data/progress.json` | Everyone's saved progress. Made the first time someone types a name |
+| `js/sound.js` | Which recording goes with which text |
+| `sound/` | The Croatian recordings |
 | `js/ear.js`, `js/ear-worker.js` | The microphone button: records, and recognises Croatian on the device |
 | `speech/` | The speech recogniser, its Croatian model and their licences |
 | `css/style.css` | Colours, and the iPhone, iPad and computer layouts |
@@ -77,7 +79,7 @@ For a new picture, download the matching SVG from https://github.com/jdecked/twe
 ## Before sharing it with others
 
 - Ask a native speaker to read `js/course.js` and `js/more.js`. The lessons have not had a native review yet.
-- Keep the credits on the Me page: pictures are Twemoji (CC BY 4.0), the font is Nunito (SIL Open Font License), and speech recognition is tinyasr (Apache 2.0). Keep the licence files in `speech/` too.
+- Keep the credits on the Me page: pictures are Twemoji (CC BY 4.0), the font is Nunito (SIL Open Font License), speech recognition is tinyasr (Apache 2.0), and the voice is made with Supertonic 3 (OpenRAIL-M), which asks you to say that it is computer-made. Keep the licence files in `speech/` too.
 - Never upload the `data` folder. It holds people's names and progress. `.gitignore` leaves it out.
 - On GitHub Pages there is no server, so progress stays in each person's browser.
 
@@ -85,4 +87,4 @@ For a new picture, download the matching SVG from https://github.com/jdecked/twe
 
 © 2026 Fernando Cossich Jr. All rights reserved.
 
-This covers the code and the lessons. Parts made by others keep their own licences: the Twemoji pictures (CC BY 4.0), the Nunito font (SIL Open Font License) and the speech recognition files (see `speech/NOTICE.txt`).
+This covers the code and the lessons. Parts made by others keep their own licences: the Twemoji pictures (CC BY 4.0), the Nunito font (SIL Open Font License) and the speech recognition files (see `speech/NOTICE.txt`). The recordings were made with Supertonic 3 (see `sound/NOTICE.txt`).

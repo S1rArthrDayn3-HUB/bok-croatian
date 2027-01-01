@@ -39,7 +39,7 @@ const api = (what, req, res) => {
     } catch (e) { console.error('Could not save:', e.message); reply(500, { error: 'Could not save' }); }
   });
 };
-const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.gz': 'application/gzip', '.txt': 'text/plain; charset=utf-8' };
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.gz': 'application/gzip', '.mp3': 'audio/mpeg', '.txt': 'text/plain; charset=utf-8' };
 const server = http.createServer((req, res) => {
   const no = (code, text) => { res.writeHead(code, { 'Content-Type': 'text/plain' }); res.end(text); };
   let p; try { p = decodeURIComponent(req.url.split('?')[0]); } catch { return no(400, 'Bad request'); }
@@ -47,8 +47,18 @@ const server = http.createServer((req, res) => {
   if (p === '/') p = '/index.html';
   const file = path.join(root, p), type = types[path.extname(file)];
   // Only the website's own folders are served, nothing else on the computer.
-  if (p.includes('\0') || !type || !(p === '/index.html' || /^[\\/](css|js|img|fonts|speech)[\\/]/.test(file.slice(root.length)))) return no(404, 'Not found');
-  fs.readFile(file, (err, data) => { if (err) return no(404, 'Not found'); res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' }); res.end(data); });
+  if (p.includes('\0') || !type || !(p === '/index.html' || /^[\\/](css|js|img|fonts|speech|sound)[\\/]/.test(file.slice(root.length)))) return no(404, 'Not found');
+  fs.readFile(file, (err, data) => { 
+    if (err) return no(404, 'Not found');
+    const head = { 'Content-Type': type, 'Cache-Control': 'no-cache' };
+    if (type !== types['.mp3']) { res.writeHead(200, head); return res.end(data); }
+    // iPhones and iPads only play sound from a server that can send part of a file.
+    head['Accept-Ranges'] = 'bytes'; const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (!m || !m[1] && !m[2]) { res.writeHead(200, head); return res.end(data); }
+    const from = m[1] ? +m[1] : Math.max(0, data.length - m[2]), to = m[1] && m[2] ? Math.min(+m[2], data.length - 1) : data.length - 1;
+    if (from > to) { res.writeHead(416, { 'Content-Range': `bytes */${data.length}` }); return res.end(); }
+    res.writeHead(206, { ...head, 'Content-Range': `bytes ${from}-${to}/${data.length}`, 'Content-Length': to - from + 1 }); res.end(data.subarray(from, to + 1));
+  });
 });
 server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${port} is busy. Try: node serve.js ${port + 1}` : e.message); process.exit(1); });
 server.listen(port, () => {
