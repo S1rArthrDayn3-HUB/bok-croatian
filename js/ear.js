@@ -85,24 +85,37 @@ const listen = (done, { enough, state = () => {} } = {}) => {
     if (ctx.state === 'suspended') await ctx.resume();
     if (over) return;
     const src = ctx.createMediaStreamSource(stream), node = new AudioWorkletNode(ctx, 'tap'), rate = ctx.sampleRate, parts = [];
-    let n = 0, floor = 1, from = -1, last = 0, loud = 0, sum = 0, count = 0;
-    const heard = await new Promise(ok => {
-      const guard = setTimeout(() => ok(from >= 0), 10000); stopNow = () => { clearTimeout(guard); ok(n > rate * .2); };
+    let n = 0, floor = 1, from = -1, last = 0, loud = 0, sum = 0, count = 0, busy = false, got = [], top = 0, recent = [];
+    // A pause ends it only if words were heard. A click, such as AirPods make when they switch on, is not the learner's answer: keep listening.
+    const piece = (a, b) => join(parts).slice(Math.max(0, Math.floor(a)), Math.ceil(b)), recognise = async a => understand(await to16k(a, rate), enough);
+    await new Promise((ok, no) => {
+      const guard = setTimeout(ok, 12000), finish = () => { clearTimeout(guard); ok(); }; stopNow = finish;
       node.port.onmessage = ({ data: c }) => {
         parts.push(c); n += c.length; for (const v of c) sum += v * v; count += c.length;
         if (count < rate * .03) return;
         const level = Math.sqrt(sum / count), len = count; sum = count = 0;
         floor = Math.min(floor * 1.01 + 1e-6, Math.max(level, 1e-4));
-        if (level > Math.max(.006, floor * 3.5)) { loud += len; last = n; if (from < 0 && loud > rate * .09) from = Math.max(0, n - loud - rate * .3); } else if (from < 0) loud = 0;
-        const t = n / rate; if (from >= 0 ? n - last > rate * .9 || t > 9 : t > 6) stopNow();
+        // A steady sound for over a second is the room or the microphone, not speech: speech goes up and down.
+        recent.push(level); if (recent.length > 40) recent.shift();
+        if (from >= 0 && recent.length === 40 && Math.max(...recent) < 2.5 * Math.min(...recent)) { floor = recent.reduce((a, v) => a + v) / 40; from = -1; loud = 0; }
+        // Once someone speaks, much quieter than that counts as a pause, so sound in the background does not keep it going.
+        top = from >= 0 || loud ? Math.max(top, level) : 0;
+        if (level > Math.max(.006, floor * 3.5, from >= 0 ? top * .2 : 0)) { loud += len; last = n; if (from < 0 && loud > rate * .09) from = Math.max(0, n - loud - rate * .3); } else if (from < 0) loud = 0;
+        const t = n / rate; if (t > 10 || from < 0 && !busy && t > 7) return finish();
+        if (from >= 0 && !busy && n - last > rate * .9) {
+          const a = piece(from, last + rate * .25); from = -1; loud = 0; busy = true;
+          recognise(a).then(g => { busy = false; if (g.length && !over) { got = g; finish(); } }, no);
+        }
       };
       src.connect(node); state('listening');
     });
     node.port.onmessage = null; close(); if (over) return;
-    if (!heard) { if (!parts.some(p => p.some(v => Math.abs(v) > 1e-4))) plain = !plain; return end([], 'no-speech'); }
-    state('checking');
-    const all = join(parts), cut = from >= 0 ? all.slice(Math.floor(from), Math.min(all.length, Math.ceil(last + rate * .25))) : all;
-    const got = await understand(await to16k(cut, rate), enough);
+    if (!got.length) {
+      if (!parts.some(p => p.some(v => Math.abs(v) > 1e-4))) { plain = !plain; return end([], 'no-speech'); }
+      state('checking');
+      if (from >= 0) got = await recognise(piece(from, last + rate * .25));
+      if (!got.length && n > rate * .2) got = await recognise(join(parts)); // too quiet or too noisy to tell where the word was
+    }
     end(got, got.length ? '' : 'no-speech');
   })().catch(() => end([], 'engine'));
   return { stop: () => stopNow && stopNow(), abort: () => { over = true; if (stopNow) stopNow(); close(); } };
